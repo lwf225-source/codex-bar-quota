@@ -1,0 +1,15 @@
+--swiftversion 6.3
+--indent 4
+--maxwidth 120
+--linebreaks lf
+--trimwhitespace always
+--self insert
+--importgrouping testable-bottom
+--wraparguments before-first
+--wrapparameters before-first
+--wrapcollections before-first
+--closingparen same-line
+--stripunusedargs closure-only
+--disable swiftTestingTestCaseNames
+--header ignore
+--exclude .build,.swiftpm,DerivedData,.codex_work

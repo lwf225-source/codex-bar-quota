@@ -1,0 +1,48 @@
+included:
+  - Sources
+  - Tests
+
+excluded:
+  - .build
+  - .swiftpm
+  - DerivedData
+  - Sources/CodexBarCore/Generated
+  - Sources/CodexBarCore/Vendored
+
+disabled_rules:
+  - explicit_self
+  - identifier_name
+  - nesting
+  - opening_brace
+  - trailing_comma
+  - todo
+
+opt_in_rules:
+  - empty_count
+  - empty_string
+  - first_where
+  - last_where
+
+line_length:
+  warning: 120
+  error: 180
+  ignores_comments: true
+  ignores_urls: true
+
+file_length:
+  warning: 800
+  error: 1500
+
+function_body_length:
+  warning: 100
+  error: 180
+
+type_body_length:
+  warning: 500
+  error: 800
+
+cyclomatic_complexity:
+  warning: 20
+  error: 30
+
+reporter: "xcode"
