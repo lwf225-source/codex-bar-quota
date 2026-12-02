@@ -119,10 +119,10 @@ final class CodexBarAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
             menu
                 .addItem(self
                     .disabledItem("\(quotaTitle)：\(CodexDisplayFormat.precisePercent(quota?.remainingPercent))"))
-            menu.addItem(self.disabledItem(CodexDisplayFormat.resetTime(quota?.resetsAt)))
+            menu.addItem(self.disabledItem(CodexDisplayFormat.menuResetTime(quota?.resetsAt)))
             if snapshot.weekly != nil, let session = snapshot.session {
                 menu.addItem(self.disabledItem("短周期剩余：\(CodexDisplayFormat.precisePercent(session.remainingPercent))"))
-                menu.addItem(self.disabledItem(CodexDisplayFormat.resetTime(session.resetsAt)))
+                menu.addItem(self.disabledItem(CodexDisplayFormat.menuResetTime(session.resetsAt)))
             }
             menu.addItem(self.disabledItem("可用重置：\(CodexDisplayFormat.resetCount(snapshot.availableResetCount))"))
             for (title, count) in [
@@ -180,14 +180,26 @@ final class CodexBarAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
         menu.addItem(.separator())
         let status = usage.issue ?? CodexDisplayFormat.sourceStatus(nil, fallbackDate: usage.updatedAt)
         menu.addItem(self.disabledItem("Antigravity · \(status)"))
-        guard CodexDisplayFormat.isCurrent(nil, fallbackDate: usage.updatedAt) else { return }
-        for group in usage.groups {
-            for (label, window) in [("5小时", group.session), ("每周", group.weekly)] {
-                guard let window else { continue }
-                let remaining = CodexDisplayFormat.precisePercent(window.remainingPercent)
-                let reset = CodexDisplayFormat.resetTime(window.resetsAt)
-                menu.addItem(self.disabledItem("\(group.name) · \(label)剩余 \(remaining) · \(reset)"))
+        if usage.issue == nil, CodexDisplayFormat.isCurrent(nil, fallbackDate: usage.updatedAt) {
+            for group in usage.groups {
+                for (label, window) in [("5小时", group.session), ("每周", group.weekly)] {
+                    guard let window else { continue }
+                    let remaining = CodexDisplayFormat.precisePercent(window.remainingPercent)
+                    let reset = CodexDisplayFormat.menuResetTime(window.resetsAt)
+                    menu.addItem(self.disabledItem("\(group.name) · \(label)剩余 \(remaining) · \(reset)"))
+                }
             }
+        }
+        if let tokens = usage.tokens, tokens.source != .unavailable {
+            for (label, count) in [
+                ("今日", tokens.today),
+                ("近7天", tokens.last7Days),
+                ("近30天", tokens.last30Days),
+                ("本机累计", tokens.lifetime),
+            ] {
+                menu.addItem(self.disabledItem("\(label) Token：\(CodexDisplayFormat.exactTokenCount(count))"))
+            }
+            menu.addItem(self.disabledItem("Token 来源：\(tokens.source.rawValue)（仅本机）"))
         }
     }
 

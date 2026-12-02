@@ -53,20 +53,28 @@ enum AntigravityQuotaClient {
         return [major, minor, patch] == [1, 1, 11] || [1, 1, 11].lexicographicallyPrecedes([major, minor, patch])
     }
 
+    static func processEnvironment(base: [String: String], helperDirectory: URL) -> [String: String] {
+        var environment = base
+        // SSH markers make agy select file-based credentials instead of the desktop login.
+        environment.removeValue(forKey: "SSH_CONNECTION")
+        environment.removeValue(forKey: "SSH_CLIENT")
+        environment.removeValue(forKey: "SSH_TTY")
+        environment["PATH"] = helperDirectory.path + ":/usr/bin:/bin:/usr/sbin:/sbin"
+        environment["BROWSER"] = helperDirectory.appendingPathComponent("open").path
+        environment["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true"
+        return environment
+    }
+
     private static func run(
         _ executable: String, _ arguments: [String], in directory: URL, timeout: Duration) async throws -> Data
     {
-        var environment = ProcessInfo.processInfo.environment
-        let launcher = directory.appendingPathComponent("open")
         for name in ["open", "xdg-open"] {
             let file = directory.appendingPathComponent(name)
             try Data("#!/bin/sh\nexit 1\n".utf8).write(to: file, options: .atomic)
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
         }
-        environment["PATH"] = directory.path + ":/usr/bin:/bin:/usr/sbin:/sbin"
-        environment["BROWSER"] = launcher.path
-        environment["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true"
-        let childEnvironment = environment
+        let childEnvironment = self.processEnvironment(
+            base: ProcessInfo.processInfo.environment, helperDirectory: directory)
 
         let state = RunningProcessState()
         return try await withTaskCancellationHandler {

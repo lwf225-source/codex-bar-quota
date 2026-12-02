@@ -22,8 +22,8 @@ struct CodexBarUsageWidget: Widget {
             CodexBarUsageWidgetView(entry: entry)
         }
         .configurationDisplayName("Codex 额度")
-        .description("显示 Codex 剩余额度、重置时间及今日、近7天、近30天和累计 Token 用量。")
-        .supportedFamilies([.systemMedium])
+        .description("查看 Codex 和 Antigravity 的剩余额度、重置倒计时与 Token 用量。")
+        .supportedFamilies([.systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }
 }

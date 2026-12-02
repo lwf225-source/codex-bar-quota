@@ -4,6 +4,20 @@ import Testing
 
 struct CodexDisplayFormatTests {
     @Test
+    func 大号Token在各分档边界保留指定精度() {
+        let cases: [(Int?, String)] = [
+            (nil, "—"), (0, "0"), (9999, "9,999"), (10000, "1.00万"), (12345, "1.23万"),
+            (999_999, "100.00万"), (1_000_000, "100.0万"), (52_144_000, "5214.4万"),
+            (99_999_999, "10000.0万"), (100_000_000, "1.00亿"), (137_000_000, "1.37亿"),
+            (9_999_999_999, "100.00亿"), (10_000_000_000, "100.0亿"), (53_700_000_000, "537.0亿"),
+            (99_999_999_999, "1000.0亿"), (100_000_000_000, "1000亿"), (123_400_000_000, "1234亿"),
+        ]
+        for (value, expected) in cases {
+            #expect(CodexDisplayFormat.compactWidgetTokenCount(value) == expected)
+        }
+    }
+
+    @Test
     func 详细Token支持两位小数和完整整数() {
         #expect(CodexDisplayFormat.detailedTokenCount(2_855_115_991) == "28.55亿")
         #expect(CodexDisplayFormat.detailedTokenCount(12345) == "1.23万")
@@ -230,5 +244,49 @@ struct CodexDisplayFormatTests {
             now: now,
             calendar: calendar,
             timeZone: timeZone) == "重置 1/3 14:13")
+    }
+}
+
+extension CodexDisplayFormatTests {
+    @Test
+    func 倒计时边界() {
+        let now = Date()
+        #expect(CodexDisplayFormat.resetCountdown(nil, now: now) == nil)
+        let cases: [(TimeInterval, String?)] = [
+            (-1, nil), (0, nil), (0.1, "<1分"), (59.9, "<1分"), (60, "1分"), (2700, "45分"),
+            (3599, "59分"), (3600, "1时"), (3659, "1时"), (11760, "3时16分"), (86399, "23时59分"),
+            (86400, "1天"), (89999, "1天"), (388_800, "4天12时"), (489_600, "5天16时"),
+        ]
+        for (offset, expected) in cases {
+            #expect(CodexDisplayFormat.resetCountdown(now.addingTimeInterval(offset), now: now) == expected)
+        }
+    }
+
+    @Test
+    func 大号倒计时边界() {
+        let now = Date(timeIntervalSince1970: 0)
+        #expect(CodexDisplayFormat.resetCountdown(nil, now: now, compact: false) == nil)
+        let cases: [(TimeInterval, String?)] = [
+            (-1, nil), (0, nil), (.infinity, nil), (0.1, "<1分"), (59.9, "<1分"), (60, "1分"),
+            (3599, "59分"), (3600, "1小时"), (10739, "2小时58分"), (10800, "3小时"),
+            (86399, "23小时59分"), (86400, "1天"), (89999, "1天"), (90000, "1天1小时"),
+            (489_600, "5天16小时"),
+        ]
+        for (offset, expected) in cases {
+            #expect(CodexDisplayFormat
+                .resetCountdown(now.addingTimeInterval(offset), now: now, compact: false) == expected)
+        }
+    }
+
+    @Test
+    func 紧凑时刻按指定时区处理跨年零点() throws {
+        let now = try Date.ISO8601FormatStyle().parse("2026-12-31T15:00:00Z")
+        let reset = now.addingTimeInterval(3600)
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let east = try #require(TimeZone(secondsFromGMT: 8 * 3600))
+        #expect(CodexDisplayFormat.compactResetMoment(reset, now: now, calendar: utc, timeZone: east) == "1/1 00:00")
+        #expect(CodexDisplayFormat
+            .compactResetMoment(reset, now: now, calendar: utc, timeZone: utc.timeZone) == "16:00")
     }
 }

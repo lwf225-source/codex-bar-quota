@@ -90,6 +90,7 @@ public struct CodexSnapshot: Codable, Equatable, Sendable {
             case account = "Codex 账户"
             case accountWithLocalToday = "账户 + 本机今日"
             case localEstimate = "本机估算"
+            case localLogs = "本机日志"
             case unavailable = "暂无数据"
         }
 
@@ -119,11 +120,25 @@ public struct CodexSnapshot: Codable, Equatable, Sendable {
             public let name: String
             public let weekly: QuotaWindow?
             public let session: QuotaWindow?
+
+            public init(name: String, weekly: QuotaWindow?, session: QuotaWindow?) {
+                self.name = name
+                self.weekly = weekly
+                self.session = session
+            }
         }
 
         public let groups: [Group]
         public let updatedAt: Date?
         public let issue: String?
+        public let tokens: TokenTotals?
+
+        public init(groups: [Group], updatedAt: Date?, issue: String?, tokens: TokenTotals? = nil) {
+            self.groups = groups
+            self.updatedAt = updatedAt
+            self.issue = issue
+            self.tokens = tokens
+        }
     }
 
     public let session: QuotaWindow?
@@ -213,6 +228,25 @@ public enum CodexDisplayFormat {
             return String(format: "%.2f万", locale: Locale(identifier: "en_US_POSIX"), Double(value) / 10000)
         }
         return self.exactTokenCount(value)
+    }
+
+    public static func compactWidgetTokenCount(_ value: Int?) -> String {
+        guard let value else { return "—" }
+        let locale = Locale(identifier: "en_US_POSIX")
+        switch value {
+        case 100_000_000_000...:
+            return String(format: "%.0f亿", locale: locale, Double(value) / 100_000_000)
+        case 10_000_000_000...:
+            return String(format: "%.1f亿", locale: locale, Double(value) / 100_000_000)
+        case 100_000_000...:
+            return String(format: "%.2f亿", locale: locale, Double(value) / 100_000_000)
+        case 1_000_000...:
+            return String(format: "%.1f万", locale: locale, Double(value) / 10000)
+        case 10000...:
+            return String(format: "%.2f万", locale: locale, Double(value) / 10000)
+        default:
+            return self.exactTokenCount(value)
+        }
     }
 
     public static func exactTokenCount(_ value: Int?) -> String {
@@ -334,11 +368,20 @@ public enum CodexDisplayFormat {
 
     public static func resetTime(_ date: Date?, timeZone: TimeZone = .current) -> String {
         guard let date else { return "重置时间未知" }
+        return "重置于 \(self.fullResetMoment(date, timeZone: timeZone))"
+    }
+
+    public static func menuResetTime(_ date: Date?, now: Date = Date()) -> String {
+        guard let date, let countdown = self.resetCountdown(date, now: now) else { return self.resetTime(date) }
+        return "\(countdown)后重置（\(self.fullResetMoment(date, timeZone: .current))）"
+    }
+
+    private static func fullResetMoment(_ date: Date, timeZone: TimeZone) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_Hans_CN")
         formatter.timeZone = timeZone
         formatter.dateFormat = "M月d日 HH:mm"
-        return "重置于 \(formatter.string(from: date))"
+        return formatter.string(from: date)
     }
 
     public static func shortResetTime(
@@ -348,11 +391,38 @@ public enum CodexDisplayFormat {
         timeZone: TimeZone = .current) -> String
     {
         guard let date else { return "重置未知" }
+        return "重置 \(self.compactResetMoment(date, now: now, calendar: calendar, timeZone: timeZone))"
+    }
+
+    public static func resetCountdown(
+        _ date: Date?,
+        now: Date = Date(),
+        compact: Bool = true) -> String?
+    {
+        guard let interval = date?.timeIntervalSince(now), interval.isFinite, interval > 0 else { return nil }
+        guard interval >= 60 else { return "<1分" }
+        guard let minutes = Int(exactly: (interval / 60).rounded(.down)) else { return nil }
+        if minutes < 60 { return "\(minutes)分" }
+        let hours = minutes / 60
+        let hourUnit = compact ? "时" : "小时"
+        if hours < 24 {
+            return minutes % 60 == 0 ? "\(hours)\(hourUnit)" : "\(hours)\(hourUnit)\(minutes % 60)分"
+        }
+        let days = hours / 24
+        return hours % 24 == 0 ? "\(days)天" : "\(days)天\(hours % 24)\(hourUnit)"
+    }
+
+    public static func compactResetMoment(
+        _ date: Date, now: Date = Date(), calendar: Calendar = .current, timeZone: TimeZone = .current) -> String
+    {
+        var local = calendar
+        local.timeZone = timeZone
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_Hans_CN")
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = local
         formatter.timeZone = timeZone
-        formatter.dateFormat = calendar.isDate(date, inSameDayAs: now) ? "HH:mm" : "M/d HH:mm"
-        return "重置 \(formatter.string(from: date))"
+        formatter.dateFormat = local.isDate(date, inSameDayAs: now) ? "HH:mm" : "M/d HH:mm"
+        return formatter.string(from: date)
     }
 
     private static func compactDecimal(_ value: Double) -> String {

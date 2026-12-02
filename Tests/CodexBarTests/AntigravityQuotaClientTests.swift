@@ -21,6 +21,28 @@ struct AntigravityQuotaClientTests {
     """.utf8)
 
     @Test
+    func 子进程环境移除SSH标记并保留隔离设置() {
+        let helperDirectory = URL(fileURLWithPath: "/tmp/agy-helpers", isDirectory: true)
+        let environment = AntigravityQuotaClient.processEnvironment(base: [
+            "SSH_CONNECTION": "connection",
+            "SSH_CLIENT": "client",
+            "SSH_TTY": "/dev/ttys001",
+            "PATH": "/custom/bin",
+            "BROWSER": "/custom/browser",
+            "AGY_CLI_DISABLE_AUTO_UPDATE": "false",
+            "LANG": "zh_CN.UTF-8",
+        ], helperDirectory: helperDirectory)
+
+        #expect(environment["SSH_CONNECTION"] == nil)
+        #expect(environment["SSH_CLIENT"] == nil)
+        #expect(environment["SSH_TTY"] == nil)
+        #expect(environment["PATH"] == helperDirectory.path + ":/usr/bin:/bin:/usr/sbin:/sbin")
+        #expect(environment["BROWSER"] == helperDirectory.appendingPathComponent("open").path)
+        #expect(environment["AGY_CLI_DISABLE_AUTO_UPDATE"] == "true")
+        #expect(environment["LANG"] == "zh_CN.UTF-8")
+    }
+
+    @Test
     func 区分真实零额度和未返回的额度() throws {
         let groups = try AntigravityQuotaClient.decodeGroups(Self.summary)
         #expect(groups.count == 3)

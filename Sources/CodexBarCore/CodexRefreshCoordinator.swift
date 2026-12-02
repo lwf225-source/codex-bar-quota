@@ -30,27 +30,35 @@ public enum CodexRefreshEvent: Sendable {
 
 public struct CodexRefreshCoordinator: Sendable {
     typealias CodexFetcher = @Sendable (Date) async throws -> CodexSnapshot
+    typealias QuotaFetcher = @Sendable () async -> CodexSnapshot.AntigravityUsage
+    typealias TokenFetcher = @Sendable (Date) async -> CodexSnapshot.TokenTotals
+    private let fetchTokens: TokenFetcher?
     private let fetchCodex: CodexFetcher
-    private let fetchAntigravity: (@Sendable () async -> CodexSnapshot.AntigravityUsage)?
+    private let fetchAntigravity: QuotaFetcher?
 
     public init(codexService: CodexUsageService = CodexUsageService()) {
         self.fetchCodex = { now in try await codexService.fetch(now: now) }
         self.fetchAntigravity = { await AntigravityQuotaClient.fetch() }
+        self.fetchTokens = { await AntigravityLocalTokenScanner().scan(now: $0) }
     }
 
-    init(fetchCodex: @escaping CodexFetcher) {
+    init(fetchCodex: @escaping CodexFetcher, fetchAntigravity: QuotaFetcher? = nil, fetchTokens: TokenFetcher? = nil) {
         self.fetchCodex = fetchCodex
-        self.fetchAntigravity = nil
+        self.fetchAntigravity = fetchAntigravity
+        self.fetchTokens = fetchTokens
     }
 
     public func events(previous: CodexSnapshot?, now: Date = Date()) -> AsyncStream<CodexRefreshEvent> {
         AsyncStream { continuation in
             let task = Task {
                 async let antigravity = self.fetchAntigravity?()
+                async let tokens = self.fetchTokens?(now)
                 let event = await self.codexEvent(previous: previous, now: now)
                 if !Task.isCancelled { continuation.yield(event) }
                 if let usage = await antigravity, !Task.isCancelled {
-                    continuation.yield(.antigravity(usage))
+                    let combined = await CodexSnapshot.AntigravityUsage(
+                        groups: usage.groups, updatedAt: usage.updatedAt, issue: usage.issue, tokens: tokens)
+                    if !Task.isCancelled { continuation.yield(.antigravity(combined)) }
                 }
                 continuation.finish()
             }
